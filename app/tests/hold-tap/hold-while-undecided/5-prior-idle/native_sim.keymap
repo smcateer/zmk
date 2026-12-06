@@ -26,6 +26,8 @@
     };
 };
 
+// Force the prior-idle tap path: A is tapped immediately before the hold-tap.
+// No speculative Shift press or release should be emitted.
 &kscan {
     events = <
         ZMK_MOCK_PRESS(0,0,10)

@@ -85,6 +85,7 @@ struct active_hold_tap {
     const struct behavior_hold_tap_config *config;
     struct k_work_delayable work;
     bool work_is_cancelled;
+    bool speculative_hold_active;
 
     // initialized to -1, which is to be interpreted as "no other key has been pressed yet"
     int32_t position_of_first_other_key_pressed;
@@ -263,6 +264,7 @@ static struct active_hold_tap *store_hold_tap(struct zmk_behavior_binding_event 
         active_hold_taps[i].source = event->source;
 #endif
         active_hold_taps[i].status = STATUS_UNDECIDED;
+        active_hold_taps[i].speculative_hold_active = false;
         active_hold_taps[i].config = config;
         active_hold_taps[i].param_hold = param_hold;
         active_hold_taps[i].param_tap = param_tap;
@@ -430,6 +432,7 @@ static int press_tap_binding(struct active_hold_tap *hold_tap) {
 }
 
 static int release_hold_binding(struct active_hold_tap *hold_tap) {
+    hold_tap->speculative_hold_active = false;
     struct zmk_behavior_binding_event event = {
         .position = hold_tap->position,
         .timestamp = hold_tap->timestamp,
@@ -470,7 +473,7 @@ static int press_binding(struct active_hold_tap *hold_tap) {
             return press_hold_binding(hold_tap);
         }
     } else {
-        if (hold_tap->config->hold_while_undecided &&
+        if (hold_tap->speculative_hold_active &&
             !hold_tap->config->hold_while_undecided_linger) {
             // time to release the hold before pressing the tap
             release_hold_binding(hold_tap);
@@ -537,6 +540,7 @@ static void decide_hold_tap(struct active_hold_tap *hold_tap,
 
     if (hold_tap->config->hold_while_undecided && decision_moment == HT_KEY_DOWN) {
         LOG_DBG("%d hold behavior pressed while undecided", hold_tap->position);
+        hold_tap->speculative_hold_active = true;
         press_hold_binding(hold_tap);
         return;
     }
@@ -658,7 +662,7 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
     decide_retro_tap(hold_tap);
     release_binding(hold_tap);
 
-    if (hold_tap->config->hold_while_undecided && hold_tap->config->hold_while_undecided_linger) {
+    if (hold_tap->speculative_hold_active && hold_tap->config->hold_while_undecided_linger) {
         release_hold_binding(hold_tap);
     }
 

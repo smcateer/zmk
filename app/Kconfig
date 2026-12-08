@@ -163,7 +163,7 @@ menuconfig ZMK_BLE
     bool "BLE (HID over GATT)"
     select BT
     select BT_SMP
-    select BT_SMP_SC_PAIR_ONLY
+    select BT_SMP_SC_PAIR_ONLY if !ZMK_BLE_EXTERNAL_HID_LEGACY_PAIRING
     select BT_SMP_APP_PAIRING_ACCEPT
     select BT_PERIPHERAL
     select BT_DIS
@@ -173,6 +173,15 @@ menuconfig ZMK_BLE
     imply ZMK_BATTERY_REPORTING if !ARCH_POSIX
 
 if ZMK_BLE
+
+config ZMK_BLE_EXTERNAL_HID_LEGACY_PAIRING
+    bool "Allow a connection-specific external HID authentication callback to permit legacy pairing"
+    default n
+    help
+      Compile legacy pairing support for external HID hosts. ZMK's default
+      authentication callback continues to reject peers without Secure
+      Connections support. An external HID host must explicitly overlay its
+      own authentication callback for its own connection.
 
 config ZMK_BLE_EXPERIMENTAL_CONN
     bool "Experimental BLE connection changes"

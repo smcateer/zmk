@@ -640,6 +640,14 @@ static enum bt_security_err auth_pairing_accept(struct bt_conn *conn,
     struct bt_conn_info info;
     bt_conn_get_info(conn, &info);
 
+    /* SMP AuthReq bit 3 indicates Secure Connections support. Maintain the
+     * normal ZMK requirement for every connection using this callback.
+     * An explicitly selected external HID peer can overlay a different one. */
+    if (IS_ENABLED(CONFIG_ZMK_BLE_EXTERNAL_HID_LEGACY_PAIRING) &&
+        !(feat->auth_req & BIT(3))) {
+        return BT_SECURITY_ERR_AUTH_REQUIREMENT;
+    }
+
     LOG_DBG("role %d, open? %s", info.role, zmk_ble_active_profile_is_open() ? "yes" : "no");
     if (info.role == BT_CONN_ROLE_PERIPHERAL && !pairing_allowed_for_current_profile(conn)) {
         LOG_WRN("Rejecting pairing request to taken profile %d", active_profile);

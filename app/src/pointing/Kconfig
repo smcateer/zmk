@@ -11,7 +11,7 @@ config ZMK_POINTING
     bool "Pointing Device Support"
     default y if ZMK_MOUSE
     select INPUT
-    select INPUT_THREAD_PRIORITY_OVERRIDE
+    select INPUT_THREAD_PRIORITY_OVERRIDE if INPUT_MODE_THREAD
 
 if ZMK_POINTING
 

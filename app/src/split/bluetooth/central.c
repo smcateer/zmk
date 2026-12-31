@@ -138,6 +138,13 @@ static bool is_scanning = false;
 
 static const struct bt_uuid_128 split_service_uuid = BT_UUID_INIT_128(ZMK_SPLIT_BT_SERVICE_UUID);
 
+// Optional application ingress before the shared queue. Return true to own
+// delivery, including cleanup on slot release (NULL). Never block BT RX.
+__weak bool zmk_split_ble_input(uint8_t source,
+                                const struct zmk_split_transport_peripheral_event *event) {
+    return false;
+}
+
 struct peripheral_event_wrapper {
     uint8_t source;
     struct zmk_split_transport_peripheral_event event;
@@ -188,8 +195,9 @@ int release_peripheral_slot(int index) {
     }
     slot->state = PERIPHERAL_SLOT_STATE_OPEN;
 
-    // Raise events releasing any active positions from this peripheral
-    for (int i = 0; i < POSITION_STATE_DATA_LEN; i++) {
+    // Applications owning input also invalidate any outstanding reports.
+    bool claimed = zmk_split_ble_input(index, NULL);
+    for (int i = 0; !claimed && i < POSITION_STATE_DATA_LEN; i++) {
         for (int j = 0; j < 8; j++) {
             if (slot->position_state[i] & BIT(j)) {
                 uint32_t position = (i * 8) + j;
@@ -294,6 +302,8 @@ static uint8_t split_central_sensor_notify_func(struct bt_conn *conn,
                                .sensor_index = sensor_event.sensor_index,
                            }}}};
 
+    if (zmk_split_ble_input(event_wrapper.source, &event_wrapper.event))
+        return BT_GATT_ITER_CONTINUE;
     k_msgq_put(&peripheral_event_msgq, &event_wrapper, K_NO_WAIT);
     k_work_submit(&peripheral_event_work);
 
@@ -382,6 +392,7 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
                                            .position = position,
                                            .pressed = pressed,
                                        }}}};
+                if (zmk_split_ble_input(ev.source, &ev.event)) continue;
                 k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT);
                 k_work_submit(&peripheral_event_work);
             }

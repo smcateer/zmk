@@ -54,6 +54,9 @@ bool zmk_usb_is_hid_ready(void) {
     return zmk_usb_get_conn_state() == ZMK_USB_CONN_HID && is_configured;
 }
 
+// A reset may discard the packet without delivering an IN-ready callback.
+__weak void zmk_usb_hid_abort_pending(void) {}
+
 void usb_status_cb(enum usb_dc_status_code status, const uint8_t *params) {
     // Start-of-frame events are too frequent and noisy to notify, and they're
     // not used within ZMK
@@ -67,6 +70,9 @@ void usb_status_cb(enum usb_dc_status_code status, const uint8_t *params) {
     }
 #endif
     usb_status = status;
+    if (status == USB_DC_RESET || status == USB_DC_DISCONNECTED) {
+        zmk_usb_hid_abort_pending();
+    }
     if (zmk_usb_get_conn_state() == ZMK_USB_CONN_HID) {
         is_configured |= usb_status == USB_DC_CONFIGURED;
     } else {

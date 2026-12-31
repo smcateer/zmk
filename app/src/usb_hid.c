@@ -35,6 +35,11 @@ __weak void zmk_hid_tx_start(uint32_t waiting) { ARG_UNUSED(waiting); }
 __weak void zmk_hid_tx_cancel(void) {}
 __weak void zmk_hid_tx_complete(void) {}
 
+void zmk_usb_hid_abort_pending(void) {
+    zmk_hid_tx_cancel();
+    k_sem_give(&hid_sem);
+}
+
 static void in_ready_cb(const struct device *dev) {
     zmk_hid_tx_complete();
     k_sem_give(&hid_sem);
@@ -205,6 +210,11 @@ static int zmk_usb_hid_send_report(const uint8_t *report, size_t len) {
         uint32_t waiting = k_cycle_get_32();
         int rc = k_sem_take(&hid_sem, K_MSEC(30));
         if (rc) return rc;
+        // The semaphore may have been released by a bus reset.
+        if (zmk_usb_get_status() == USB_DC_RESET || zmk_usb_get_status() == USB_DC_DISCONNECTED) {
+            k_sem_give(&hid_sem);
+            return -ENODEV;
+        }
         zmk_hid_tx_start(waiting);
         int err = hid_int_ep_write(hid_dev, report, len, NULL);
 

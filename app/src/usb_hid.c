@@ -30,7 +30,15 @@ static const struct device *hid_dev;
 
 static K_SEM_DEFINE(hid_sem, 1, 1);
 
-static void in_ready_cb(const struct device *dev) { k_sem_give(&hid_sem); }
+// Optional application instrumentation. Only tag writes after acquiring the endpoint.
+__weak void zmk_hid_tx_start(uint32_t waiting) { ARG_UNUSED(waiting); }
+__weak void zmk_hid_tx_cancel(void) {}
+__weak void zmk_hid_tx_complete(void) {}
+
+static void in_ready_cb(const struct device *dev) {
+    zmk_hid_tx_complete();
+    k_sem_give(&hid_sem);
+}
 
 #define HID_GET_REPORT_TYPE_MASK 0xff00
 #define HID_GET_REPORT_ID_MASK 0x00ff
@@ -193,15 +201,20 @@ static int zmk_usb_hid_send_report(const uint8_t *report, size_t len) {
     case USB_DC_DISCONNECTED:
     case USB_DC_UNKNOWN:
         return -ENODEV;
-    default:
-        k_sem_take(&hid_sem, K_MSEC(30));
+    default: {
+        uint32_t waiting = k_cycle_get_32();
+        int rc = k_sem_take(&hid_sem, K_MSEC(30));
+        if (rc) return rc;
+        zmk_hid_tx_start(waiting);
         int err = hid_int_ep_write(hid_dev, report, len, NULL);
 
         if (err) {
+            zmk_hid_tx_cancel();
             k_sem_give(&hid_sem);
         }
 
         return err;
+    }
     }
 }
 

@@ -733,16 +733,7 @@ static int position_state_changed_listener(const zmk_event_t *eh) {
         return ZMK_EV_EVENT_BUBBLE;
     }
 
-    // Store the position of pressed key for positional hold-tap purposes.
-    if ((undecided_hold_tap->config->hold_trigger_on_release !=
-         ev->state) // key has been pressed and hold_trigger_on_release is not set, or key
-                    // has been released and hold_trigger_on_release is set
-        && (undecided_hold_tap->position_of_first_other_key_pressed ==
-            -1) // no other key has been pressed yet
-    ) {
-        undecided_hold_tap->position_of_first_other_key_pressed = ev->position;
-    }
-
+    // A self release is never a positional trigger, even when the timer is late.
     if (undecided_hold_tap->position == ev->position) {
         if (ev->state) { // keydown
             LOG_ERR("hold-tap listener should be called before before most other listeners!");
@@ -751,6 +742,16 @@ static int position_state_changed_listener(const zmk_event_t *eh) {
             LOG_DBG("%d bubble undecided hold-tap keyrelease event", undecided_hold_tap->position);
             return ZMK_EV_EVENT_BUBBLE;
         }
+    }
+
+    // Store the position of pressed key for positional hold-tap purposes.
+    if ((undecided_hold_tap->config->hold_trigger_on_release !=
+         ev->state) // key has been pressed and hold_trigger_on_release is not set, or key
+                    // has been released and hold_trigger_on_release is set
+        && (undecided_hold_tap->position_of_first_other_key_pressed ==
+            -1) // no other key has been pressed yet
+    ) {
+        undecided_hold_tap->position_of_first_other_key_pressed = ev->position;
     }
 
     // If these events were queued, the timer event may be queued too late or not at all.

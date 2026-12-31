@@ -107,6 +107,7 @@ jobs:
             cp -R ${{ inputs.config_path }}/* "${{ env.base_dir }}/${{ inputs.config_path }}/"
           fi
 
+      # Do not cache ZMK. Application patches can prevent west changing revisions.
       - name: Cache west modules
         uses: actions/cache@v6
         continue-on-error: true
@@ -118,7 +119,6 @@ jobs:
             ${{ env.base_dir }}/tools/
             ${{ env.base_dir }}/zephyr/
             ${{ env.base_dir }}/bootloader/
-            ${{ env.base_dir }}/zmk/
           key: ${{ runner.os }}-build-${{ env.cache_name }}-${{ hashFiles('**/west.yml', '**/build.yaml') }}
           restore-keys: |
             ${{ runner.os }}-build-${{ env.cache_name }}-
@@ -234,3 +234,4 @@ jobs:
           name: ${{ inputs.archive_name }}
           pattern: artifact-*
           delete-merged: true
+
